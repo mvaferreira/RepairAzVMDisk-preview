@@ -1,28 +1,33 @@
 # RepairAzVMDisk (preview)
 
-[Download the v0.10.1 preview](https://github.com/mvaferreira/RepairAzVMDisk-preview/releases/tag/v0.10.1).
+[Download the v0.10.2 preview](https://github.com/mvaferreira/RepairAzVMDisk-preview/releases/tag/v0.10.2).
 Use a snapshot or test copy of the affected Windows OS disk on an elevated rescue VM:
 
 ```powershell
 .\Repair-AzVMDisk.ps1 -DiskNumber 3 -RepairComponentStore -AutoRepairSource
 ```
 
-The script runs offline DISM repair first. If CBS reports missing source files,
-the script maps the unrepaired payload versions to updates and stages exact matches
-from Microsoft-signed packages in the `WinSxS` component layout. Catalog sourcing
-requires network access and enough scratch space for the updates.
+The script tries offline DISM and exact Catalog payload extraction first. If
+payloads are still missing, it can download matching Microsoft installation
+media for eligible x64 Windows Server 2016, 2019, 2022, and 2025 images. It
+exports a disposable WIM, applies signed updates to that copy, and stages only
+the exact `WinSxS` components CBS requested. The rescue host needs access to
+Microsoft and at least 24 GB of free scratch space; larger images may need more.
 
-To give DISM a matching serviced image or mounted Windows folder to try first,
-combine it with automatic sourcing:
+To try a known-good source first, add `-RepairSource`. A compatible ISO or WIM
+can also serve as the base for the disposable donor:
 
 ```powershell
 .\Repair-AzVMDisk.ps1 -DiskNumber 3 -RepairComponentStore -AutoRepairSource -RepairSource 'D:\Mounted\Windows'
 ```
 
-Not every payload is available in an update package. This preview was verified
-on a disposable Server 2016 image using a matching source; a fresh scan found
-zero corruption and the repaired file matched its original hash. Catalog-only
-recovery was not verified end to end. Standalone `-RepairSource` and
-`-RepairSystemFile` usage is unchanged.
+An expired update isn't always recoverable: a later cumulative update is usable
+only if its serviced donor contains the exact required component versions.
+Standalone `-RepairSource` and `-RepairSystemFile` usage is unchanged.
+
+The no-media workflow was verified on a disposable Server 2019 image. It built
+and patched its own donor, recovered both an original Windows payload and a
+payload from an expired KB, restored both original SHA-256 hashes, and verified
+zero corruption with a fresh DISM scan.
 
 [Stable release](https://github.com/mvaferreira/RepairAzVMDisk/releases/latest)
